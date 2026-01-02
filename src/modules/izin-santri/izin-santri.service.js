@@ -67,9 +67,29 @@ const getIzinById = async (id, userId, userRoles) => {
 };
 
 const updateIzinStatus = async (id, status, userId, userRoles) => {
-    // Only ADMIN, ASRAMA, PAU can approve
-    if (!userRoles.includes('ADMIN') && !userRoles.includes('ASRAMA') && !userRoles.includes('PAU')) {
-        throw new Error('Tidak memiliki akses untuk menyetujui/menolak izin');
+    // Get the izin data first to check jenis
+    const izin = await izinSantriRepository.getIzinById(id);
+    if (!izin) {
+        throw new Error('Izin tidak ditemukan');
+    }
+
+    // Check approval permission based on jenis izin
+    const jenisIzinNama = izin.jenisIzin?.nama?.toUpperCase();
+    const isAdmin = userRoles.includes('ADMIN');
+    const isUKP = userRoles.includes('UKP');
+    const isAsrama = userRoles.includes('ASRAMA');
+    const isPAU = userRoles.includes('PAU');
+
+    // SAKIT: Only UKP and ADMIN can approve
+    if (jenisIzinNama === 'SAKIT') {
+        if (!isAdmin && !isUKP) {
+            throw new Error('Izin sakit hanya dapat disetujui oleh UKP atau ADMIN');
+        }
+    } else {
+        // Other izin types: ADMIN, ASRAMA, PAU can approve
+        if (!isAdmin && !isAsrama && !isPAU) {
+            throw new Error('Tidak memiliki akses untuk menyetujui/menolak izin ini');
+        }
     }
 
     // Validate status transition

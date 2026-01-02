@@ -28,6 +28,8 @@ const findAll = async (page = 1, limit = 10, search = '', kamarId = null, asrama
     const kamarInclude = {
         model: db.Kamar,
         as: 'kamar',
+        required: asramaId ? true : false, // Force INNER JOIN when filtering by asrama
+        where: asramaId ? { asrama_id: asramaId } : undefined, // Filter by asrama_id
         include: [
             {
                 model: db.Asrama,
@@ -35,11 +37,6 @@ const findAll = async (page = 1, limit = 10, search = '', kamarId = null, asrama
             }
         ]
     };
-
-    // If filtering by asrama, add where clause to Kamar model
-    if (asramaId) {
-        kamarInclude.where = { asrama_id: asramaId };
-    }
 
     // Prepare includes array
     const includes = [
@@ -83,6 +80,7 @@ const findAll = async (page = 1, limit = 10, search = '', kamarId = null, asrama
         order: [['created_at', 'DESC']],
         attributes: { exclude: ['deleted_by', 'delete_reason'] },
         distinct: true,
+        subQuery: false,
         include: includes
     });
 

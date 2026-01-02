@@ -71,9 +71,11 @@ const getIzinList = async (filters = {}, pagination = {}) => {
     const santriInclude = {
         model: Santri,
         as: 'santri',
-        attributes: ['id', 'nis', 'nama']
+        attributes: ['id', 'nis', 'nama'],
+        include: []
     };
 
+    // Add kamar filtering if needed
     if (kamar_id || asrama_id) {
         const kamarHistoryWhere = { tahun: currentYear };
         if (kamar_id) {
@@ -83,23 +85,38 @@ const getIzinList = async (filters = {}, pagination = {}) => {
         const kamarInclude = {
             model: Kamar,
             as: 'kamar',
-            attributes: ['id', 'nama', 'asrama_id']
+            attributes: ['id', 'nama', 'asrama_id'],
+            required: asrama_id ? true : false
         };
 
         if (asrama_id) {
             kamarInclude.where = { asrama_id: asrama_id };
         }
 
-        santriInclude.include = [
-            {
-                model: KamarSantri,
-                as: 'kamarHistory',
-                where: kamarHistoryWhere,
-                required: true, // INNER JOIN to enforce filter
-                include: [kamarInclude]
-            }
-        ];
-        santriInclude.required = true; // Make sure the Santri join is also required
+        santriInclude.include.push({
+            model: KamarSantri,
+            as: 'kamarHistory',
+            where: kamarHistoryWhere,
+            required: true,
+            attributes: ['id', 'kamar_id', 'tahun'],
+            include: [kamarInclude]
+        });
+
+        santriInclude.required = true;
+    } else {
+        // Even without filtering, include kamar data for display
+        santriInclude.include.push({
+            model: KamarSantri,
+            as: 'kamarHistory',
+            where: { tahun: currentYear },
+            required: false,
+            attributes: ['id', 'kamar_id', 'tahun'],
+            include: [{
+                model: Kamar,
+                as: 'kamar',
+                attributes: ['id', 'nama', 'asrama_id']
+            }]
+        });
     }
 
     const offset = (page - 1) * limit;
@@ -130,7 +147,8 @@ const getIzinList = async (filters = {}, pagination = {}) => {
         order: [['created_at', 'DESC']],
         limit: parseInt(limit),
         offset: parseInt(offset),
-        distinct: true
+        distinct: true,
+        subQuery: false
     });
 
     return {
